@@ -43,14 +43,21 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOT
           sed -i 's/^ *//' ~/.config/godot/editor_settings-${GODOT_VERSION}.tres
+          cp ~/.config/godot/editor_settings-${GODOT_VERSION}.tres ~/.config/godot/editor_settings-4.tres
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> $GITHUB_ENV
 
       - name: Import project
-        run: godot --headless --editor --quit-after 2000 --path . || true
+        run: |
+          godot --headless --path . --import || true
+          godot --headless --editor --quit-after 3000 --path . || true
 
       - name: Export Android APK
         run: |
           mkdir -p build/web
-          godot --headless --path . --export-debug "Android" build/redline-ronin.apk
+          godot --headless --verbose --path . --export-debug "Android" build/redline-ronin.apk 2>&1 | tee export.log
+          grep -iA3 "configuration errors" export.log || true
           ls -lh build/redline-ronin.apk
 
       - name: Export Web
