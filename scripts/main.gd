@@ -67,7 +67,7 @@ var hq = true
 enum S { MENU, RACE, RESULT }
 var state = S.MENU
 var car_idx = 0
-var save = {"ver": 2, "best": 0, "credits": 0, "car": 0, "map": 0, "variant": 0, "music": true, "hq": true, "name": "", "mode": 0, "up": {}, "camp": [], "event_day": "", "relay": "wss://redline-ronin-relay.onrender.com", "gfx": -1, "xp": 0, "mvol": 0.8, "owned": [], "online_races": 0, "last_owned": "roadstar", "mmode": 0, "mstation": 0, "cine": false, "evol": 1.0, "fvol": 1.0, "seen": [], "stance": {}, "dmg": {}, "parts": {}, "mismatch": {}, "collect": [], "style": {}, "keep_dmg": true, "dmg_mode": 0, "sb_refresh": "", "sb_email": "", "cloud_ver": 0, "disc": [], "wk": {}, "rmotion": false, "clock": 1200.0, "dents": {}, "tgas": false, "tsteer": 0}
+var save = {"ver": 2, "best": 0, "credits": 0, "car": 0, "map": 0, "variant": 0, "music": true, "hq": true, "name": "", "mode": 0, "up": {}, "camp": [], "event_day": "", "relay": "wss://redline-ronin-relay.onrender.com", "gfx": -1, "xp": 0, "mvol": 0.8, "owned": [], "online_races": 0, "last_owned": "roadstar", "mmode": 0, "mstation": 0, "cine": false, "evol": 1.0, "fvol": 1.0, "seen": [], "stance": {}, "dmg": {}, "parts": {}, "mismatch": {}, "collect": [], "style": {}, "keep_dmg": true, "dmg_mode": 0, "sb_refresh": "", "sb_email": "", "cloud_ver": 0, "disc": [], "wk": {}, "rmotion": false, "clock": 1200.0, "dents": {}, "tgas": false, "tsteer": 0, "assist": false}
 
 # ---------------------------------------------------------------- nodes
 var cam: Camera3D
@@ -729,6 +729,13 @@ func _step_car(dt: float) -> void:
 	var steer_in = Input.get_action_strength("left") - Input.get_action_strength("right")
 	if int(save.dmg_mode) == 0: steer_in = clampf(steer_in + maxf(0.0, damage - 0.25) * 0.13 * dmg_side, -1.0, 1.0)   # bent steering pulls slightly
 	if input_dev == "pad": steer_in = signf(steer_in) * pow(absf(steer_in), 1.45)
+	# DRIFT ASSIST (single player only): automatic throttle that holds a slide and eases off before a spin
+	if bool(save.assist) and not net_on and state == S.RACE and race_t >= 0.0:
+		race_assisted = true
+		var f0 = Vector2(sin(yaw), cos(yaw)); var r0 = Vector2(cos(yaw), -sin(yaw))
+		var sl = absf(atan2(vel.dot(r0), maxf(absf(vel.dot(f0)), 1.0)))
+		if brake_in < 0.1: accel_in = maxf(accel_in, clampf(1.0 - maxf(0.0, sl - 0.45) * 1.4, 0.4, 1.0))
+		if sl > 1.0: accel_in = minf(accel_in, 0.35)
 	var hb = Input.is_action_pressed("handbrake")
 	if state != S.RACE or race_t < 0.0: accel_in = 0.0; brake_in = 0.0; steer_in = 0.0; hb = false
 	steer = move_toward(steer, steer_in, dt * lerpf(7.0, 4.2, clampf(vel.length() / 40.0, 0.0, 1.0)))   # calmer hands at speed
@@ -1192,6 +1199,8 @@ func _start_race() -> void:
 	_show_intro()
 	_minimap_start()
 	_mobile_trim()
+	race_assisted = false
+	if bool(save.assist): _toast("DRIFT ASSIST · half XP" if not net_on else "Drift assist is off in multiplayer", MUTED)
 	for k in ["score", "chain", "time", "speed"]: lbl[k].visible = true
 	lbl.hint.text = _drive_hint()
 	_touch_vis()
@@ -2592,7 +2601,7 @@ func _build_menu() -> void:
 	sv0.add_child(_head("SETTINGS", 24, RED))
 	var sv = GridContainer.new(); sv.columns = 2; sv.add_theme_constant_override("h_separation", 6); sv.add_theme_constant_override("v_separation", 2); sv0.add_child(sv)
 	for it in [["music", "Music", _toggle_music], ["vol", "Volume", _cycle_volume], ["mmode", "Mode", _cycle_music_mode], ["stn", "Station", func(): _radio_station(1)],
-			["skip", "Skip track  »", func(): _radio_skip()], ["prevt", "Previous track  «", func(): _radio_skip(true)], ["cine", "Cinematic", _toggle_cine], ["rmo", "Story motion", _toggle_rmotion], ["tgas", "Touch gas", _toggle_tgas], ["tst", "Touch steering", _toggle_tsteer],
+			["skip", "Skip track  »", func(): _radio_skip()], ["prevt", "Previous track  «", func(): _radio_skip(true)], ["cine", "Cinematic", _toggle_cine], ["rmo", "Story motion", _toggle_rmotion], ["assist", "Drift assist", _toggle_assist], ["tgas", "Touch gas", _toggle_tgas], ["tst", "Touch steering", _toggle_tsteer],
 			["evol", "Engines", func(): _cycle_bus("evol")], ["fvol", "Effects", func(): _cycle_bus("fvol")], ["q", "Graphics", _toggle_q],
 			["credits", "Credits", _toggle_credits], ["acct", "Account & ranked", _open_account], ["dmgm", "Damage", _cycle_dmg_mode], ["reset", "New career…", _reset_career]]:
 		var b = _menu_item(it[1]); b.add_theme_font_size_override("font_size", 18); b.custom_minimum_size = Vector2(250, 40); b.pressed.connect(it[2]); sv.add_child(b); m_lbl[it[0]] = b
@@ -2652,6 +2661,7 @@ func _menu_text() -> void:
 	m_lbl.stn.text = "Station: " + String(MUS.STATIONS[clampi(int(save.mstation), 0, 4)].name)
 	m_lbl.cine.text = "Story overrides radio: " + ("on" if bool(save.cine) else "off")
 	m_lbl.rmo.text = "Story motion: " + ("reduced" if bool(save.rmotion) else "full")
+	m_lbl.assist.text = "Drift assist: " + ("ON (½ XP, offline only)" if bool(save.assist) else "off")
 	m_lbl.tgas.text = "Touch gas: " + ("automatic" if bool(save.tgas) else "pedal")
 	m_lbl.tst.text = "Touch steering: " + ("tilt" if int(save.tsteer) == 1 else "tap / slide")
 	m_lbl.evol.text = "Engines %d%%" % int(float(save.evol) * 100.0)
@@ -2802,6 +2812,7 @@ func _award_xp(place: int) -> String:
 	if crash_n == 0 and not free_mode: xp += 40; parts.append("clean +40")
 	if best_chain >= 1500.0: xp += 40; parts.append("long drift +40")
 	if last_newbest: xp += 60; parts.append("record +60")
+	if race_assisted and not net_on: xp = int(xp * 0.5); parts.append("assist ×0.5")
 	save.xp = int(save.xp) + xp
 	var lv1 = _level()
 	var s = "+%d XP  (%s)" % [xp, ", ".join(parts)]
@@ -5157,6 +5168,11 @@ func _drive_hint() -> String:
 		"pad": return "RT gas · LT brake · left stick steer · X / RB e-brake · Y reset · R3 radio · Back menu"
 		"touch": return "left side: tap or slide to steer · right side: GAS · BRAKE · E-BRAKE"
 	return "W/↑ gas · S/↓ brake · A/D steer · Space/Shift e-brake · R reset · N radio · Esc menu"
+
+var race_assisted := false
+func _toggle_assist() -> void:
+	save.assist = not bool(save.assist); _write_save(); _menu_text()
+	_toast("Drift assist ON · auto throttle · half XP · not used online" if bool(save.assist) else "Drift assist off", RED if bool(save.assist) else MUTED)
 
 func _toggle_tsteer() -> void:
 	save.tsteer = 1 - int(save.tsteer); _write_save(); _menu_text()

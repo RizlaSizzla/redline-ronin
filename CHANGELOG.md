@@ -438,3 +438,8 @@ Backup of the previous version: `backup_godot_20261209_1810/`. The handling code
 - **CI:**
   - A headless smoke test runs the game for about 10 s and lists any script errors.
   - Optional automatic itch.io upload with butler (`BUTLER_API_KEY` secret, `ITCH_TARGET` variable).
+
+## Drift assist mode
+- New **Drift assist** toggle in Settings. It's an automatic throttle that holds a slide and backs off before a spin. Braking still works normally.
+- XP is halved for any race driven with assist on.
+- Assist is disabled in multiplayer, so online races stay fair.
