@@ -6,6 +6,11 @@ config/name="Redline Ronin"
 config/description="Arcade top-down touge drifting."
 run/main_scene="res://main.tscn"
 config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.04, 0.03, 0.08, 1)
+boot_splash/show_image=true
+boot_splash/image="res://ui/splash.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 config/features=PackedStringArray("4.3", "Mobile")
 
 [display]
@@ -25,7 +30,9 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 renderer/rendering_method.web="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.mobile=0
 lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=2048
 textures/canvas_textures/default_texture_filter=1
 
 [audio]

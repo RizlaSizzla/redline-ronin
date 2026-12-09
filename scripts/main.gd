@@ -67,7 +67,7 @@ var hq = true
 enum S { MENU, RACE, RESULT }
 var state = S.MENU
 var car_idx = 0
-var save = {"ver": 2, "best": 0, "credits": 0, "car": 0, "map": 0, "variant": 0, "music": true, "hq": true, "name": "", "mode": 0, "up": {}, "camp": [], "event_day": "", "relay": "wss://redline-ronin-relay.onrender.com", "gfx": -1, "xp": 0, "mvol": 0.8, "owned": [], "online_races": 0, "last_owned": "roadstar", "mmode": 0, "mstation": 0, "cine": false, "evol": 1.0, "fvol": 1.0, "seen": [], "stance": {}, "dmg": {}, "parts": {}, "mismatch": {}, "collect": [], "style": {}, "keep_dmg": true, "dmg_mode": 0, "sb_refresh": "", "sb_email": "", "cloud_ver": 0, "disc": [], "wk": {}, "rmotion": false, "clock": 1200.0, "dents": {}, "tgas": false}
+var save = {"ver": 2, "best": 0, "credits": 0, "car": 0, "map": 0, "variant": 0, "music": true, "hq": true, "name": "", "mode": 0, "up": {}, "camp": [], "event_day": "", "relay": "wss://redline-ronin-relay.onrender.com", "gfx": -1, "xp": 0, "mvol": 0.8, "owned": [], "online_races": 0, "last_owned": "roadstar", "mmode": 0, "mstation": 0, "cine": false, "evol": 1.0, "fvol": 1.0, "seen": [], "stance": {}, "dmg": {}, "parts": {}, "mismatch": {}, "collect": [], "style": {}, "keep_dmg": true, "dmg_mode": 0, "sb_refresh": "", "sb_email": "", "cloud_ver": 0, "disc": [], "wk": {}, "rmotion": false, "clock": 1200.0, "dents": {}, "tgas": false, "tsteer": 0}
 
 # ---------------------------------------------------------------- nodes
 var cam: Camera3D
@@ -794,6 +794,7 @@ func _impact(into: float, nrm := Vector2.ZERO) -> void:
 	_hit_sound(into)
 	if into > HIT_HEAVY:
 		crash_flash = 0.4; Input.start_joy_vibration(0, 0.6, 0.8, 0.25)
+		if input_dev == "touch": Input.vibrate_handheld(60)
 		_take_damage(into, nrm)
 		if chain > 0.0: _toast("CRASH · chain lost", Color("#f20b36"))
 		_lose_chain()
@@ -1094,7 +1095,11 @@ func _toast(t: String, c := Color("#f5f1ec")) -> void:
 func _build_touch() -> void:
 	var td = TouchDrive.new(); td.set_anchors_preset(Control.PRESET_FULL_RECT); td.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	td.blocked = func() -> bool: return _story_active() or (poi_panel != null and is_instance_valid(poi_panel)) or state != S.RACE
-	td.auto_gas = bool(save.tgas)
+	td.auto_gas = bool(save.tgas); td.tilt = int(save.tsteer) == 1
+	td.on_pause = func():
+		if net_on: _net_leave()
+		_enter_menu()
+	td.on_reset = func(): _reset_on_track()
 	hud.add_child(td); touch = td
 	_touch_vis()
 
@@ -1186,6 +1191,7 @@ func _start_race() -> void:
 	_spawn_remotes()
 	_show_intro()
 	_minimap_start()
+	_mobile_trim()
 	for k in ["score", "chain", "time", "speed"]: lbl[k].visible = true
 	lbl.hint.text = _drive_hint()
 	_touch_vis()
@@ -1618,6 +1624,7 @@ func _attach_engine_3d(n: Node3D) -> AudioStreamPlayer3D:
 func _process(dt: float) -> void:
 	dt = minf(dt, 1.0 / 30.0)
 	_pad_focus_tick(dt)
+	_dyn_res_tick(dt)
 	_step_car(dt)
 	_step_bots(dt)
 	_step_props(dt)
@@ -2585,7 +2592,7 @@ func _build_menu() -> void:
 	sv0.add_child(_head("SETTINGS", 24, RED))
 	var sv = GridContainer.new(); sv.columns = 2; sv.add_theme_constant_override("h_separation", 6); sv.add_theme_constant_override("v_separation", 2); sv0.add_child(sv)
 	for it in [["music", "Music", _toggle_music], ["vol", "Volume", _cycle_volume], ["mmode", "Mode", _cycle_music_mode], ["stn", "Station", func(): _radio_station(1)],
-			["skip", "Skip track  »", func(): _radio_skip()], ["prevt", "Previous track  «", func(): _radio_skip(true)], ["cine", "Cinematic", _toggle_cine], ["rmo", "Story motion", _toggle_rmotion], ["tgas", "Touch gas", _toggle_tgas],
+			["skip", "Skip track  »", func(): _radio_skip()], ["prevt", "Previous track  «", func(): _radio_skip(true)], ["cine", "Cinematic", _toggle_cine], ["rmo", "Story motion", _toggle_rmotion], ["tgas", "Touch gas", _toggle_tgas], ["tst", "Touch steering", _toggle_tsteer],
 			["evol", "Engines", func(): _cycle_bus("evol")], ["fvol", "Effects", func(): _cycle_bus("fvol")], ["q", "Graphics", _toggle_q],
 			["credits", "Credits", _toggle_credits], ["acct", "Account & ranked", _open_account], ["dmgm", "Damage", _cycle_dmg_mode], ["reset", "New career…", _reset_career]]:
 		var b = _menu_item(it[1]); b.add_theme_font_size_override("font_size", 18); b.custom_minimum_size = Vector2(250, 40); b.pressed.connect(it[2]); sv.add_child(b); m_lbl[it[0]] = b
@@ -2646,6 +2653,7 @@ func _menu_text() -> void:
 	m_lbl.cine.text = "Story overrides radio: " + ("on" if bool(save.cine) else "off")
 	m_lbl.rmo.text = "Story motion: " + ("reduced" if bool(save.rmotion) else "full")
 	m_lbl.tgas.text = "Touch gas: " + ("automatic" if bool(save.tgas) else "pedal")
+	m_lbl.tst.text = "Touch steering: " + ("tilt" if int(save.tsteer) == 1 else "tap / slide")
 	m_lbl.evol.text = "Engines %d%%" % int(float(save.evol) * 100.0)
 	m_lbl.fvol.text = "Effects %d%%" % int(float(save.fvol) * 100.0)
 	var nx = _next_mission()
@@ -3334,6 +3342,7 @@ func _apply_quality() -> void:
 	Engine.max_fps = 60
 	if vignette: vignette.visible = gfx >= 1
 	_rt_look()
+	_mobile_quality()
 	hq = gfx >= 1
 
 func _build_vignette() -> void:
@@ -5149,6 +5158,10 @@ func _drive_hint() -> String:
 		"touch": return "left side: tap or slide to steer · right side: GAS · BRAKE · E-BRAKE"
 	return "W/↑ gas · S/↓ brake · A/D steer · Space/Shift e-brake · R reset · N radio · Esc menu"
 
+func _toggle_tsteer() -> void:
+	save.tsteer = 1 - int(save.tsteer); _write_save(); _menu_text()
+	if touch is TouchDrive: (touch as TouchDrive).tilt = int(save.tsteer) == 1
+
 func _toggle_tgas() -> void:
 	save.tgas = not bool(save.tgas); _write_save(); _menu_text()
 	if touch is TouchDrive: (touch as TouchDrive).auto_gas = bool(save.tgas)
@@ -5187,20 +5200,39 @@ func _pad_focus_tick(dt: float) -> void:
 # between without lifting (gas, brake, e-brake). Every finger is tracked on its own.
 class TouchDrive extends Control:
 	var blocked: Callable
+	var on_pause: Callable
+	var on_reset: Callable
 	var auto_gas := false
+	var tilt := false
+	var tilt_zero := 0.0
 	var fingers := {}
 	var _font: Font
 	func _ready() -> void:
 		_font = ThemeDB.fallback_font
+	# notches / rounded corners: keep every control inside the display's safe area
+	func _inset() -> Rect2:
+		var full = Rect2(Vector2.ZERO, size)
+		if not OS.has_feature("mobile"): return full
+		var ws = Vector2(DisplayServer.window_get_size())
+		if ws.x <= 0.0: return full
+		var sa = DisplayServer.get_display_safe_area(); var k = size / ws
+		var l = maxf(0.0, sa.position.x * k.x); var r = maxf(0.0, (ws.x - sa.end.x) * k.x); var b = maxf(0.0, (ws.y - sa.end.y) * k.y); var t = maxf(0.0, sa.position.y * k.y)
+		return Rect2(Vector2(l, t), size - Vector2(l + r, t + b))
 	func _pedals() -> Dictionary:
-		var w = size.x; var h = size.y; var u = clampf(h / 720.0, 0.8, 1.6)
+		var R = _inset(); var w = R.end.x; var h = R.end.y; var u = clampf(size.y / 720.0, 0.8, 1.6)
 		return {"accel": [Vector2(w - 140 * u, h - 150 * u), 105 * u, "GAS"],
 			"brake": [Vector2(w - 345 * u, h - 105 * u), 82 * u, "BRAKE"],
-			"handbrake": [Vector2(w - 165 * u, h - 360 * u), 82 * u, "E-BRAKE"]}
+			"handbrake": [Vector2(w - 165 * u, h - 360 * u), 82 * u, "E-BRAKE"],
+			"reset": [Vector2(w - 360 * u, h - 300 * u), 44 * u, "⟲"],
+			"pause": [Vector2(R.position.x + 56 * u, R.position.y + 56 * u), 40 * u, "II"]}
 	func _role(p: Vector2) -> String:
-		if p.x < size.x * 0.45 and p.y > size.y * 0.3: return "steer"
+		var P0 = _pedals()
+		for k0 in ["pause", "reset"]:
+			if p.distance_to(P0[k0][0]) < P0[k0][1] * 1.4: return k0
+		if p.x < size.x * 0.45 and p.y > size.y * 0.3: return "tiltbtn" if tilt else "steer"
 		var best = ""; var bd = INF; var P = _pedals()
 		for k in P:
+			if k == "pause" or k == "reset": continue
 			var d = p.distance_to(P[k][0])
 			if d < P[k][1] * 1.3 and d < bd: best = k; bd = d
 		return best
@@ -5212,6 +5244,13 @@ class TouchDrive extends Control:
 			if e.pressed:
 				var r = _role(e.position)
 				if r == "": return
+				if r == "pause" or r == "reset":
+					Input.vibrate_handheld(12)
+					var cb: Callable = on_pause if r == "pause" else on_reset
+					get_viewport().set_input_as_handled()
+					if cb.is_valid(): cb.call()
+					return
+				if r == "tiltbtn": tilt_zero = Input.get_accelerometer().y; get_viewport().set_input_as_handled(); return
 				fingers[e.index] = {"role": r, "o": e.position, "p": e.position, "drag": false}
 				if r == "handbrake": Input.vibrate_handheld(18)
 				_apply(); get_viewport().set_input_as_handled()
@@ -5223,12 +5262,19 @@ class TouchDrive extends Control:
 				if absf(e.position.x - f.o.x) > 16.0: f.drag = true
 			else:
 				var r2 = _role(e.position)
-				if r2 != "" and r2 != "steer" and r2 != f.role:
+				if r2 in ["accel", "brake", "handbrake"] and r2 != f.role:
 					f.role = r2
 					if r2 == "handbrake": Input.vibrate_handheld(18)
 			_apply(); get_viewport().set_input_as_handled()
 	func _steer_value() -> float:
 		var v = 0.0
+		if tilt:      # landscape phone: rolling the device left/right steers; tap the left side to re-centre
+			var a = Input.get_accelerometer()
+			var o = DisplayServer.screen_get_orientation()
+			var g = a.y if o == DisplayServer.SCREEN_LANDSCAPE else -a.y
+			v = clampf((g - tilt_zero) / 4.0, -1.0, 1.0)
+			if absf(v) < 0.06: v = 0.0
+			return v
 		for i in fingers:
 			var f = fingers[i]
 			if f.role != "steer": continue
@@ -5257,13 +5303,20 @@ class TouchDrive extends Control:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_VISIBILITY_CHANGED and not visible: release_all()
 	func _process(_dt: float) -> void:
+		if visible and tilt and not (blocked.is_valid() and blocked.call()): _apply()
 		if visible and auto_gas and fingers.is_empty() and not (blocked.is_valid() and blocked.call()): Input.action_press("accel", 1.0)
 	func _draw() -> void:
 		var h = size.y; var w = size.x
-		# steering area: two chevrons and the analog thumb when sliding
-		var sy = h - 140.0
-		for k in 2:
-			var cx = w * (0.11 if k == 0 else 0.33); var dirx = -1.0 if k == 0 else 1.0
+		# steering area: two chevrons and the analog thumb when sliding (tilt mode: a level gauge)
+		var sy = _inset().end.y - 140.0
+		if tilt:
+			var sv = _steer_value(); var c0 = Vector2(w * 0.22, sy)
+			draw_arc(c0, 90.0, PI * 1.15, PI * 1.85, 32, Color(1, 1, 1, 0.3), 6.0)
+			var ang = PI * 1.5 + sv * PI * 0.35
+			draw_line(c0, c0 + Vector2(cos(ang), sin(ang)) * 90.0, Color("#f20b36"), 6.0)
+			if _font: draw_string(_font, c0 + Vector2(-70, 40), "TILT · tap to centre", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.6))
+		for k in (0 if tilt else 2):
+			var cx = _inset().position.x + w * (0.11 if k == 0 else 0.33); var dirx = -1.0 if k == 0 else 1.0
 			var on = (_steer_value() < -0.05) if k == 0 else (_steer_value() > 0.05)
 			var col = Color(1, 1, 1, 0.55 if on else 0.22)
 			draw_circle(Vector2(cx, sy), 74.0, Color(0, 0, 0, 0.25))
@@ -5278,9 +5331,73 @@ class TouchDrive extends Control:
 		var P = _pedals()
 		for k in P:
 			var on2 = _held(k) or (k == "accel" and auto_gas and not _held("brake"))
+			if k == "pause" or k == "reset":
+				draw_circle(P[k][0], P[k][1], Color(0, 0, 0, 0.35)); draw_arc(P[k][0], P[k][1], 0, TAU, 32, Color(1, 1, 1, 0.5), 2.0)
+				if _font:
+					var tw0 = _font.get_string_size(P[k][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+					draw_string(_font, P[k][0] + Vector2(-tw0 * 0.5, 8), P[k][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 0.8))
+				continue
 			var c = Color("#f20b36") if k == "accel" else (Color("#ffb347") if k == "handbrake" else Color("#8fa7ff"))
 			draw_circle(P[k][0], P[k][1], Color(c, 0.45 if on2 else 0.16))
 			draw_arc(P[k][0], P[k][1], 0, TAU, 48, Color(c, 0.9 if on2 else 0.5), 3.0)
 			if _font:
 				var fs = 22; var tw = _font.get_string_size(P[k][2], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 				draw_string(_font, P[k][0] + Vector2(-tw * 0.5, 8), P[k][2], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
+
+# ================================================================= mobile performance
+# Phones run the Mobile renderer: SDFGI/SSAO/SSIL/volumetrics are unavailable there anyway, so the
+# budget goes to resolution and frame rate. A dynamic-resolution governor keeps 60 fps (FSR 1 upscale
+# below 85%), small scenery and lamps fade out with distance, particle counts are halved and shadow
+# maps are smaller. Desktop is untouched.
+var dyn_scale := 1.0
+var _fps_acc := 0.0
+var _fps_n := 0
+func _is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+func _mobile_quality() -> void:
+	if not _is_mobile(): return
+	var vp = get_viewport()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if gfx >= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	RenderingServer.directional_shadow_atlas_set_size(1024 if gfx == 0 else 2048, true)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if gfx < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = [40.0, 60.0, 80.0][gfx]
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD if gfx < 2 else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	env.glow_enabled = gfx >= 1
+	if cam: cam.far = 700.0
+	dyn_scale = [0.7, 0.85, 1.0][gfx]
+	_apply_dyn_scale()
+
+func _apply_dyn_scale() -> void:
+	var vp = get_viewport()
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if dyn_scale < 0.85 and not OS.has_feature("web") else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = dyn_scale
+
+func _dyn_res_tick(dt: float) -> void:
+	if not _is_mobile() or state != S.RACE: return
+	_fps_acc += dt; _fps_n += 1
+	if _fps_acc < 2.0: return
+	var fps = _fps_n / _fps_acc; _fps_acc = 0.0; _fps_n = 0
+	var top = [0.8, 0.9, 1.0][gfx]
+	if fps < 50.0 and dyn_scale > 0.55: dyn_scale = maxf(0.55, dyn_scale - (0.1 if fps < 38.0 else 0.05)); _apply_dyn_scale()
+	elif fps > 58.5 and dyn_scale < top: dyn_scale = minf(top, dyn_scale + 0.05); _apply_dyn_scale()
+
+func _mobile_trim() -> void:
+	if not _is_mobile() or track_root == null: return
+	var far = [110.0, 150.0, 200.0][gfx]
+	for g in track_root.find_children("*", "GeometryInstance3D", true, false):
+		var gi: GeometryInstance3D = g
+		var ab = gi.get_aabb()
+		if gi.material_override != null and (gi.material_override == road_mat or gi.material_override == ground_mat): continue
+		if gi is MultiMeshInstance3D or ab.size.length() < 45.0:     # never the road or terrain
+			gi.visibility_range_end = far; gi.visibility_range_end_margin = 15.0
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			if ab.size.length() < 3.0: gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for l in track_root.find_children("*", "Light3D", true, false):
+		var lt: Light3D = l
+		lt.shadow_enabled = false
+		if lt is OmniLight3D or lt is SpotLight3D:
+			lt.distance_fade_enabled = true; lt.distance_fade_begin = far * 0.45; lt.distance_fade_length = 20.0
+	for p in get_tree().root.find_children("*", "GPUParticles3D", true, false):
+		if not p.has_meta("full_amount"): p.set_meta("full_amount", p.amount); p.amount = maxi(8, int(p.amount * (0.35 if gfx == 0 else 0.55)))

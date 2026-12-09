@@ -6,6 +6,8 @@ on:
 
 env:
   GODOT_VERSION: 4.3
+  BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+  ITCH_TARGET: ${{ vars.ITCH_TARGET || 'rizlasizzla/redline-ronin' }}
 
 jobs:
   build:
@@ -53,6 +55,12 @@ jobs:
           godot --headless --path . --import || true
           godot --headless --editor --quit-after 3000 --path . || true
 
+      - name: Smoke test (run the game headless for ~10 s)
+        run: |
+          timeout 120 godot --headless --path . --quit-after 600 2>&1 | tee smoke.log || true
+          echo "---- script errors ----"
+          grep -n "SCRIPT ERROR\|Parse Error\|ERROR: " smoke.log | head -40 || true
+
       - name: Export Android APK
         run: |
           mkdir -p build/web
@@ -72,3 +80,11 @@ jobs:
         with:
           name: redline-ronin-web
           path: build/web
+
+      - name: Upload to itch.io (only when the BUTLER_API_KEY secret is set)
+        if: env.BUTLER_API_KEY != ''
+        run: |
+          curl -sL -o butler.zip https://broth.itch.ovh/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler
+          ./butler/butler push build/web "$ITCH_TARGET:html5" --userversion "${GITHUB_SHA::7}"
+          ./butler/butler push build/redline-ronin.apk "$ITCH_TARGET:android" --userversion "${GITHUB_SHA::7}"

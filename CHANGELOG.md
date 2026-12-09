@@ -418,3 +418,23 @@ Backup of the previous version: `backup_godot_20261209_1810/`. The handling code
   - RB is now a second e-brake. It used to switch graphics quality mid-race.
   - The radio moved from Back to R3, so Back now reliably returns to the menu.
 - **Keyboard:** Shift is a second e-brake and Backspace a second reset.
+
+## Android performance, touch controls, branding, itch.io
+- **Android performance:**
+  - No MSAA on mobile; FXAA on Medium and High.
+  - Smaller shadow maps (1–2K) with a shorter shadow distance and hard shadows on Low and Medium. The camera's far distance is 700 m.
+  - Dynamic resolution keeps 60 fps by scaling between 55% and 100%, with FSR 1 upscaling below 85%.
+  - Small scenery and lamps fade out with distance, and lamps no longer cast shadows on mobile.
+  - Particle counts are cut to 35–55% on mobile.
+  - Project overrides for mobile: MSAA off and a 2048 shadow atlas.
+- **Touch controls:**
+  - All controls stay inside the screen's safe area (notches, rounded corners).
+  - New on-screen pause (II) and reset (⟲) buttons. Before, touch players could neither leave a race nor reset the car.
+  - Optional **tilt steering**: tap the left side to re-centre.
+  - Phones vibrate on crashes.
+- **Branding:**
+  - New app icon: the hero car with a 浪人 badge, plus an adaptive icon for Android.
+  - Anime drift splash screen made from the key art, replacing the Godot logo.
+- **CI:**
+  - A headless smoke test runs the game for about 10 s and lists any script errors.
+  - Optional automatic itch.io upload with butler (`BUTLER_API_KEY` secret, `ITCH_TARGET` variable).
