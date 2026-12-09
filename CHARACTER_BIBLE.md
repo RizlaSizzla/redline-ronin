@@ -1,0 +1,15 @@
+# Character bible
+
+| Character | Role / crew | Personality and flaw | Why they race | Arc with you | Car | Station | How they talk |
+|---|---|---|---|---|---|---|---|
+| **Gen Ishikawa** "Oyaji" | Mentor, Ishikawa Motors | Dry, patient, proud. Avoids talking about his son. | Never stopped; just stopped telling people | Tester → mentor → the person who asks you to bring Sho home | Roadstar NA | Tokyo 2AM | Short mechanical lines. "Everything runs. Show me it turns." |
+| **Taku "Turbo" Hayase** | Rookie friend, later Syndicate merch | Loud, generous, bets things he can't pay | Fun, and ramen deliveries | Comic relief → the friend who reminds you it's supposed to be fun (ch5) | Haijin Kei Truck | Street Syndicate | Fast, exclamations, bad nicknames. "It's a kei truck with heart." |
+| **Mika Kurose** "Harbor Fox" | Crimson Line | Sharp, competitive, hides that she was hurt by the League | Respect at the harbor | Dismisses you → respects you → ally who gets you back in (ch4) | Akatsuki Sora 90 | Ronin Underground | Clipped, teasing. "Don't drive like a tourist." |
+| **Ren Akiyama** "The Quiet Line" | Night Echo | Calm, private, cares about lines more than wins | To know if his line is still right | Mysterious rival → teacher → friend who follows *you* in the epilogue | Akatsuki Hinoko R | Tokyo 2AM | Very few words. "Brake once." |
+| **Hana Tachibana** "Boss" | Street Syndicate leader | Charismatic, practical, runs a crew like a business; distrusts free money | Keeping thirty people fed and proud | Recruiter → partner → the one who exposes the director | Kurogane Hinoko V6 | Street Syndicate | Deadpan business jokes. "Welcome to leadership." |
+| **Daichi Mori** "Sensei of Rust" | Dust Wanderers, old builder | Slow, kind, stubborn about craftsmanship | He doesn't, any more; he builds | Teaches you to drive calm. Reveals who Sho is | Kurogane Kaji Wagon | Desert Ghosts | Gentle, about objects. "Old cars know when you rush." |
+| **Kai Domon** "Hammer" | Iron Shogun | Intimidating, honest underneath | To win cleanly; furious when he learns his scores were padded | Bully → honourable rival who wants a straight race | Ryujin Genbu R | Redline Fury | Blunt threats that land as jokes. "Stay out of my mirrors." |
+| **The Masked King** (Sho Ishikawa) | Iron Shogun champion | Brilliant, bitter, drives angry | Started for rent money. Kept the rigged league going so drivers got paid | Faceless champion → Gen's son → respected equal who comes home | Ryujin Arashi R4 | Redline Fury | Cold, then honest. "I always did. Just not for the right reasons." |
+| **Director Kuroda** | League organiser (never races) | Sponsor-driven, not cartoon evil | Money | Exposed by timing logs and four crews' footage (ch6) | none | none | Off-screen |
+
+**Crews and stations:** Night Echo = Tokyo 2AM; Crimson Line = Ronin Underground; Street Syndicate = Street Syndicate; Dust Wanderers = Desert Ghosts; Iron Shogun = Redline Fury. Each mission's station and intensity are in CAMPAIGN_MUSIC_MAP.md. Returning rivals bring their station back with them.

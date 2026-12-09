@@ -1,0 +1,41 @@
+// Smoke test: 3 clients quick-match into one room, host gets "go", relays begin/state, one leaves -> host migrates.
+const { spawn } = require("child_process");
+const srv = spawn("node", [__dirname + "/relay.js"], { env: { ...process.env, PORT: "18080" } });
+const log = []; const ok = (c, m) => { log.push((c ? "PASS " : "FAIL ") + m); };
+setTimeout(async () => {
+  const mk = (name) => new Promise(res => {
+    const ws = new WebSocket("ws://127.0.0.1:18080"); ws.msgs = [];
+    ws.onmessage = e => { const m = JSON.parse(e.data); ws.msgs.push(m); if (m.t === "welcome") ws.id = m.id; };
+    ws.onopen = () => { ws.send(JSON.stringify({ t: "hello", name, car: 3 })); res(ws); };
+  });
+  const a = await mk("Aki"), b = await mk("Bo"), c = await mk("Cy");
+  for (const w of [a, b, c]) w.send(JSON.stringify({ t: "quick", mode: "Tandem" }));
+  await new Promise(r => setTimeout(r, 300));
+  const lb = c.msgs.filter(m => m.t === "lobby").pop();
+  ok(lb && lb.players.length === 3 && lb.mode === "Tandem", "3 players matched into one Tandem room");
+  const all = [a, b, c];
+  const H = all.find(w => w.id === lb.host), O = all.filter(w => w !== H);
+  ok(!!H, "room has a host who is in the room");
+  await new Promise(r => setTimeout(r, 6500));
+  ok(H.msgs.some(m => m.t === "go") && !O.some(w => w.msgs.some(m => m.t === "go")), "only the host is told to start after the lobby wait");
+  H.send(JSON.stringify({ t: "g_begin", map: 3 })); O[0].send(JSON.stringify({ t: "g_begin", map: 1 }));
+  H.send(JSON.stringify({ t: "g_state", p: [1, 2] }));
+  await new Promise(r => setTimeout(r, 200));
+  ok(O[0].msgs.some(m => m.t === "g_begin" && m.from === H.id) && !H.msgs.some(m => m.t === "g_begin"), "begin relayed from host only");
+  ok(!O[1].msgs.some(m => m.t === "g_begin" && m.from === O[0].id), "non-host begin ignored");
+  ok(O[1].msgs.some(m => m.t === "g_state" && m.p[1] === 2), "state relayed");
+  const d = await mk("Di"); d.send(JSON.stringify({ t: "quick", mode: "Tandem" }));
+  await new Promise(r => setTimeout(r, 200));
+  ok(d.msgs.filter(m => m.t === "lobby").pop().players.length === 1, "started room is not joined by quick match");
+  H.close(); await new Promise(r => setTimeout(r, 300));
+  const nh = O[0].msgs.filter(m => m.t === "peer_left" && m.id === H.id).pop();
+  ok(nh && O.some(w => w.id === nh.host), "host left -> host migrates to a remaining player");
+  const b2 = O[0];
+  b2.send(JSON.stringify({ t: "create", mode: "Touge Battle" })); await new Promise(r => setTimeout(r, 200));
+  const code = b2.msgs.filter(m => m.t === "lobby").pop().code;
+  d.send(JSON.stringify({ t: "join", code })); await new Promise(r => setTimeout(r, 200));
+  ok(d.msgs.filter(m => m.t === "lobby").pop().players.length === 2, "join private room by code " + code);
+  d.send(JSON.stringify({ t: "join", code: "ZZZZ" })); await new Promise(r => setTimeout(r, 200));
+  ok(d.msgs.some(m => m.t === "err"), "bad code -> error");
+  console.log(log.join("\n")); srv.kill(); process.exit(log.some(l => l.startsWith("FAIL")) ? 1 : 0);
+}, 400);

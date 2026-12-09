@@ -1,0 +1,30 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+config/name="Redline Ronin"
+config/description="Arcade top-down touge drifting."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+textures/canvas_textures/default_texture_filter=1
+
+[audio]
+
+general/default_playback_type.web=0

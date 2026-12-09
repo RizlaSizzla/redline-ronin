@@ -1,0 +1,9 @@
+{
+  "name": "redline-ronin-relay",
+  "version": "1.0.0",
+  "description": "Matchmaking + relay server for Redline Ronin online play",
+  "main": "relay.js",
+  "scripts": { "start": "node relay.js", "test": "node test.js" },
+  "engines": { "node": ">=22" },
+  "license": "MIT"
+}
